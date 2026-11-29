@@ -30,15 +30,37 @@ flowchart TD
 - `src/graph/`: Orquestación `StateGraph` con *checkpoints* e interrupción HITL (`workflow.py`).
 - `src/persistence/`: Modelos ORM y repositorio SQLite con versionado e inmutabilidad (`models.py`, `repository.py`).
 - `src/api/`: Endpoints REST en FastAPI (`app.py`, `schemas.py`) y servidor de demostración (`demo.py`).
-- `src/ui/`: Interfaz visual en Streamlit (`app.py`).
+- `src/ui/`: Interfaz visual en Streamlit (`app.py`, `navigation.py`, `styles.py`).
 - `specs/`: Constitución del proyecto y especificaciones Spec Kit (`spec.md`, `plan.md`, `tasks.md`).
 - `tests/unit/`: Suite TDD ejecutada con mocks locales (sin llamadas reales a APIs).
+
+---
+
+## Ejecución Local (FastAPI + Streamlit)
+
+```bash
+pip install -e ".[dev]"
+```
+
+### Modo Real (con `.env`)
+1. Copia `.env.example` a `.env` y define al menos una API key (`GEMINI_API_KEY`, `GROQ_API_KEY` o `NVIDIA_API_KEY`).
+2. Terminal 1 — API REST (`http://127.0.0.1:8000/docs`):
+   ```bash
+   uvicorn src.api.app:app --reload --port 8000
+   ```
+3. Terminal 2 — Interfaz Streamlit (`http://localhost:8501`):
+   ```bash
+   streamlit run src/ui/app.py
+   ```
+
+### Modo Demostración (sin API keys)
+1. Terminal 1: `uvicorn src.api.demo:app --reload --port 8000`
+2. Terminal 2: `streamlit run src/ui/app.py`
 
 ---
 
 ## Pruebas Locales
 
 ```bash
-pip install -e ".[dev]"
 pytest -v
 ```

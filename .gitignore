@@ -225,4 +225,5 @@ __marimo__/
 *.db-shm
 reportes/
 reportes_demo/
+demo_reportes/
 

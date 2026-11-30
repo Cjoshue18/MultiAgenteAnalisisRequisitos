@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from typing import Literal
 from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from pydantic import ValidationError
@@ -22,6 +23,11 @@ from src.services.llm_client import ClienteEstructurado
 
 def _ahora_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def crear_serde_seguro() -> JsonPlusSerializer:
+    """Serializador LangGraph con módulos Pydantic permitidos para evitar warnings msgpack."""
+    return JsonPlusSerializer(allowed_msgpack_modules=True)
 
 
 def _ultimo_estado_traza(state: GraphState, nodo: str) -> str | None:
@@ -97,12 +103,12 @@ def construir_grafo(
             }
 
     def nodo_rf(state: GraphState) -> dict[str, object]:
-        if _ya_completo(state, "nodo_rf", "requisitos_funcionales"):
+        if not state.get("es_reanalisis") and _ya_completo(state, "nodo_rf", "requisitos_funcionales"):
             return {}
         return nodo_requisitos_funcionales(state, cliente)
 
     def nodo_rnf(state: GraphState) -> dict[str, object]:
-        if _ya_completo(state, "nodo_rnf", "requisitos_no_funcionales"):
+        if not state.get("es_reanalisis") and _ya_completo(state, "nodo_rnf", "requisitos_no_funcionales"):
             return {}
         return nodo_requisitos_no_funcionales(state, cliente)
 
@@ -134,11 +140,11 @@ def construir_grafo(
         return {"estado": "FALLIDO"}
 
     def nodo_preparar_revision(_state: GraphState) -> dict[str, object]:
-        return {"estado": "PENDIENTE_APROBACION"}
+        return {"estado": "PENDIENTE_APROBACION", "es_reanalisis": False}
 
     def nodo_revision_humana(
         state: GraphState,
-    ) -> Command[Literal["nodo_modelado", "nodo_consolidador", "nodo_preparar_revision"]]:
+    ) -> Command[Literal["nodo_rf", "nodo_rnf", "nodo_consolidador", "nodo_preparar_revision"]]:
         modalidad_fija = state.get("modalidad_modelado", "CUS")
         decision_raw = interrupt(
             {
@@ -183,7 +189,8 @@ def construir_grafo(
         }
         if decision.accion == "regenerar_cus":
             updates["estado"] = "EN_PROCESO"
-            return Command(update=updates, goto="nodo_modelado")
+            updates["es_reanalisis"] = True
+            return Command(update=updates, goto=["nodo_rf", "nodo_rnf"])
         updates["casos_uso"] = cus_final
         updates["historias_usuario"] = hu_final
         return Command(update=updates, goto="nodo_consolidador")

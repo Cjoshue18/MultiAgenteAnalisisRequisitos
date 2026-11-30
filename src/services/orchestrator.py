@@ -3,6 +3,9 @@ from typing import Any
 import uuid
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.types import Command
+from src.agents.functional_agent import nodo_requisitos_funcionales
+from src.agents.inconsistency_agent import nodo_inconsistencias
+from src.agents.nonfunctional_agent import nodo_requisitos_no_funcionales
 from src.agents.use_case_agent import nodo_modelado
 from src.graph.workflow import _aplicar_respuestas_inconsistencias, construir_grafo
 from src.persistence.repository import AnalisisRegistro, ProyectoInfo, RepositorioAnalisis
@@ -23,7 +26,7 @@ class OrquestadorService:
         self,
         cliente: ClienteEstructurado,
         repositorio: RepositorioAnalisis,
-        checkpointer: BaseCheckpointSaver,
+        checkpointer: BaseCheckpointSaver | None = None,
         directorio_reportes: Path = Path("reportes"),
     ) -> None:
         self.cliente = cliente
@@ -73,17 +76,18 @@ class OrquestadorService:
         validar_decision_revision(actual.modalidad_modelado, decision)
 
         cfg = {"configurable": {"thread_id": analisis_id}}
-        snapshot = self._grafo.get_state(cfg)
-        if snapshot.next:
-            estado_final = self._grafo.invoke(Command(resume=decision.model_dump()), config=cfg)
-            registro = self._mapear_estado(
-                estado_final,
-                analisis_id,
-                actual.proyecto_id,
-                version=actual.version,
-                base=actual,
-            )
-            return self.repositorio.guardar_analisis(registro)
+        if self.checkpointer is not None:
+            snapshot = self._grafo.get_state(cfg)
+            if snapshot.next:
+                estado_final = self._grafo.invoke(Command(resume=decision.model_dump()), config=cfg)
+                registro = self._mapear_estado(
+                    estado_final,
+                    analisis_id,
+                    actual.proyecto_id,
+                    version=actual.version,
+                    base=actual,
+                )
+                return self.repositorio.guardar_analisis(registro)
 
         registro = self._aplicar_revision_sin_checkpoint(actual, decision)
         return self.repositorio.guardar_analisis(registro)
@@ -123,17 +127,33 @@ class OrquestadorService:
         inc = _aplicar_respuestas_inconsistencias(actual.inconsistencias, decision.respuestas_clarificacion)
 
         if decision.accion == "regenerar_cus":
-            res = nodo_modelado(
-                {"modalidad_modelado": actual.modalidad_modelado, "rf_aprobados": rf, "requisitos_funcionales": rf},
-                self.cliente,
-            )
+            estado_re = {
+                "texto_usuario": actual.texto_usuario,
+                "modalidad_modelado": actual.modalidad_modelado,
+                "requisitos_funcionales": rf,
+                "requisitos_no_funcionales": rnf,
+                "inconsistencias": inc,
+                "respuestas_clarificacion": decision.respuestas_clarificacion,
+                "comentarios_analista": decision.comentarios_analista,
+                "es_reanalisis": True,
+            }
+            res_rf = nodo_requisitos_funcionales(estado_re, self.cliente)
+            res_rnf = nodo_requisitos_no_funcionales(estado_re, self.cliente)
+            rf_act = res_rf.get("requisitos_funcionales", rf)
+            rnf_act = res_rnf.get("requisitos_no_funcionales", rnf)
+            estado_re["requisitos_funcionales"] = rf_act
+            estado_re["requisitos_no_funcionales"] = rnf_act
+            estado_re["rf_aprobados"] = rf_act
+            res_inc = nodo_inconsistencias(estado_re, self.cliente)
+            inc_act = res_inc.get("inconsistencias", inc)
+            res_mod = nodo_modelado(estado_re, self.cliente)
             return actual.model_copy(
                 update={
-                    "requisitos_funcionales": rf,
-                    "requisitos_no_funcionales": rnf,
-                    "inconsistencias": inc,
-                    "casos_uso": res.get("casos_uso", cus),
-                    "historias_usuario": res.get("historias_usuario", hu),
+                    "requisitos_funcionales": rf_act,
+                    "requisitos_no_funcionales": rnf_act,
+                    "inconsistencias": inc_act,
+                    "casos_uso": res_mod.get("casos_uso", cus),
+                    "historias_usuario": res_mod.get("historias_usuario", hu),
                     "respuestas_clarificacion": decision.respuestas_clarificacion,
                     "comentarios_analista": decision.comentarios_analista,
                 }

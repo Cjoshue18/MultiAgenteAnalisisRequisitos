@@ -8,6 +8,7 @@ from pathlib import Path
 
 from langgraph.checkpoint.memory import InMemorySaver
 from src.api.app import crear_app
+from src.graph.workflow import crear_serde_seguro
 from src.persistence.repository import RepositorioSQLite
 from src.schemas.contracts import (
     CasoUso, CriterioAceptacion, HistoriaUsuario, Inconsistencia,
@@ -63,6 +64,6 @@ class ClienteDemostracion:
 
 SERVICIO = OrquestadorService(
     ClienteDemostracion(), RepositorioSQLite("sqlite:///demo_analisis.db"),
-    InMemorySaver(), Path("demo_reportes"),
+    InMemorySaver(serde=crear_serde_seguro()), Path("demo_reportes"),
 )
 app = crear_app(SERVICIO)

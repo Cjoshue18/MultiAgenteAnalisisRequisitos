@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse
 from langgraph.checkpoint.sqlite import SqliteSaver
 from src.api.schemas import CrearProyectoRequest, IniciarAnalisisTextoRequest
 from src.core.config import Settings
+from src.graph.workflow import crear_serde_seguro
 from src.persistence.repository import AnalisisRegistro, ProyectoInfo, RepositorioSQLite
 from src.schemas.contracts import DecisionRevision, ModalidadModelado
 from src.services.exportador import FormatoExportacion
@@ -35,7 +36,7 @@ def _crear_servicio_por_defecto() -> OrquestadorService:
     cliente = crear_cliente_llm(settings)
     repo = RepositorioSQLite("sqlite:///analisis.db")
     conn = sqlite3.connect("checkpoints.db", check_same_thread=False)
-    saver = SqliteSaver(conn)
+    saver = SqliteSaver(conn, serde=crear_serde_seguro())
     saver.setup()
     return OrquestadorService(cliente, repo, saver, Path("reportes"))
 

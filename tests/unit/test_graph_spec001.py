@@ -145,7 +145,7 @@ def test_req_05_grafo_pausa_tras_cuatro_subagentes_y_regenera_cus_si_analista_lo
     )
     assert tras_regen["estado"] == "PENDIENTE_APROBACION"
     assert tras_regen["casos_uso"] == [CUS_2]
-    assert contadores["SalidaRF"] == 1
+    assert contadores["SalidaRF"] == 2  # Spec 007: re-análisis completo con RF/RNF/Inconsistencias/Modelado
     assert contadores["SalidaCasosUso"] == 2
 
     final = grafo.invoke(

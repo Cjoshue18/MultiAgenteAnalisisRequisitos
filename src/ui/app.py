@@ -145,6 +145,8 @@ def vista_analisis(cliente: ClienteAPI, registro: dict) -> None:
     st.divider()
     if estado == "APROBADO":
         st.success("Informe aprobado. Puedes descargarlo o crear una nueva versión.")
+        if registro.get("comentarios_analista"):
+            st.info(f"**Comentarios del analista:** {registro['comentarios_analista']}")
         col1, col2 = st.columns([1, 2])
         with col1:
             if st.button("➕ Crear nueva versión", use_container_width=True):
@@ -186,8 +188,8 @@ def vista_analisis(cliente: ClienteAPI, registro: dict) -> None:
                     st.session_state.pop("descarga", None)
                     st.rerun()
         with col2:
-            if st.button("🔄 Regenerar modelado CUS/HU", use_container_width=True):
-                with st.spinner("Regenerando análisis con tus respuestas, puede tardar 15–30 s..."):
+            if st.button("🔄 Re-analizar con aclaraciones", use_container_width=True):
+                with st.spinner("Re-analizando requisitos, inconsistencias y modelado con tus aclaraciones (15–30 s)..."):
                     salida = ejecutar(cliente.revisar, aid, {"accion": "regenerar_cus", **decision_base})
                 if salida:
                     st.rerun()

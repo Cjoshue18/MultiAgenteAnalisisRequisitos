@@ -1,5 +1,5 @@
 import json
-from src.agents.common import ejecutar_agente, serializar_elementos
+from src.agents.common import ejecutar_agente, formatear_contexto_reanalisis, serializar_elementos
 from src.schemas.contracts import SalidaCasosUso, SalidaHU
 from src.schemas.state import GraphState
 from src.services.llm_client import ClienteEstructurado
@@ -17,7 +17,8 @@ def _modelar_desde_rf(
     rf = state.get("rf_aprobados") or state.get("requisitos_funcionales") or []
     if not rf:
         return {"errores": ["Se requiere al menos un RF para elaborar el modelado"]}
-    instrucciones = f"{instrucciones_base}\n{json.dumps(serializar_elementos(rf), ensure_ascii=False)}"
+    contexto = formatear_contexto_reanalisis(state)
+    instrucciones = f"{instrucciones_base}\n{json.dumps(serializar_elementos(rf), ensure_ascii=False)}{contexto}"
     return ejecutar_agente(cliente, esquema, instrucciones, clave, atributo, nodo=nodo)
 
 

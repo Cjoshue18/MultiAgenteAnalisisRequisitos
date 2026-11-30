@@ -31,6 +31,7 @@ class GraphState(TypedDict, total=False):
     rf_aprobados: list[RequisitoFuncional]
     respuestas_clarificacion: dict[str, str]
     comentarios_analista: str
+    es_reanalisis: bool
     reporte_consolidado: ReporteConsolidado | None
     errores: Annotated[list[str], operator.add]
     trazas: Annotated[list[TrazaEjecucion], operator.add]

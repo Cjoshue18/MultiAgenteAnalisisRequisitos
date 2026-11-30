@@ -37,7 +37,9 @@ class RequisitoNoFuncional(ContratoBase):
 
 
 class Inconsistencia(ContratoBase):
-    tipo: Literal["ambigüedad", "contradicción", "vacío"] = Field(..., description="Tipo de hallazgo")
+    tipo: Literal["ambigüedad", "contradicción", "vacío", "redundancia"] = Field(
+        ..., description="Tipo de hallazgo"
+    )
     severidad: Literal["Alta", "Media", "Baja"] = Field(..., description="Prioridad del problema")
     descripcion: str = Field(..., min_length=8, description="Descripción de la evidencia del problema")
     pregunta_clarificacion: str = Field(..., min_length=5, description="Pregunta concreta al analista")

@@ -88,6 +88,15 @@ def vista_analisis(cliente: ClienteAPI, registro: dict) -> None:
     for aviso in registro.get("advertencias", []):
         st.caption("ℹ️ " + aviso)
 
+    # Pre-inicializamos con los valores originales del registro para que los botones
+    # de Aprobar / Regenerar siempre tengan acceso a ellos, independientemente del
+    # tab activo en ese momento (Streamlit sólo ejecuta el widget del tab visible).
+    rf_final = registro.get("requisitos_funcionales", [])
+    rnf_final = registro.get("requisitos_no_funcionales", [])
+    cus_final = registro.get("casos_uso", [])
+    hu_final = registro.get("historias_usuario", [])
+    respuestas: dict[str, str] = {}
+
     tab_rf, tab_rnf, tab_inc, tab_cus, tab_hu, tab_fuente, tab_traza = st.tabs([
         "🔷 Funcionales", "🛡️ No funcionales", "⚠️ Inconsistencias", "🧩 Casos de uso",
         "📝 Historias de usuario", "🔎 Trazabilidad", "📍 Auditoría",
@@ -101,7 +110,6 @@ def vista_analisis(cliente: ClienteAPI, registro: dict) -> None:
                                     ["id", "categoria_iso", "descripcion", "metrica_objetiva", "valor_umbral"], editable=estado == "PENDIENTE_APROBACION")
     with tab_inc:
         incs = registro.get("inconsistencias", [])
-        respuestas: dict[str, str] = {}
         if not incs:
             st.success("No se registraron inconsistencias.")
         for i, inc in enumerate(incs):
@@ -179,7 +187,8 @@ def vista_analisis(cliente: ClienteAPI, registro: dict) -> None:
                     st.rerun()
         with col2:
             if st.button("🔄 Regenerar modelado CUS/HU", use_container_width=True):
-                salida = ejecutar(cliente.revisar, aid, {"accion": "regenerar_cus", **decision_base})
+                with st.spinner("Regenerando análisis con tus respuestas, puede tardar 15–30 s..."):
+                    salida = ejecutar(cliente.revisar, aid, {"accion": "regenerar_cus", **decision_base})
                 if salida:
                     st.rerun()
     elif estado == "FALLIDO":
